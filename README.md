@@ -1,43 +1,71 @@
-# BH1750 Light Sensor Driver (STM32 HAL - I2C)
+# BH1750 STM32 HAL Driver
 
-This project provides a lightweight STM32 HAL-based driver for the BH1750 digital light intensity sensor. It allows you to easily configure measurement modes, adjust sensitivity, and read lux values via the I2C interface.
+Modular C11 STM32 HAL I2C driver for the ROHM **BH1750FVI** digital ambient light sensor (lux meter).
 
-> NOTE: This has not been tested with any simulation or on a real circuit :/
+## Features
 
-## 📦 File Structure
+- **Spec-Compliant Opcode Framing:** Uses `HAL_I2C_Master_Transmit` for single-byte opcodes (`POWER_ON`, `RESET`, `MTreg` high/low, measurement mode) and `HAL_I2C_Master_Receive` for 16-bit big-endian readings.
+- **Accurate Lux Conversion:** Handles both standard modes (`1.2` divisor) and High-Resolution Mode 2 (`2.4` divisor, `0.5 lx`) with automatic `MTreg` sensitivity scaling (`31–254`, default `69`).
+- **Conversion Timing Helper:** `bh1750_get_measurement_time_ms()` computes the exact worst-case wait window for the active mode and `MTreg`.
+- **Interrupt-Driven Acquisition:** Non-blocking `bh1750_read_raw_it()` + `bh1750_parse_raw_lux()` flow for `HAL_I2C_MasterRxCpltCallback`.
+- **Verified with Host Unit Tests & ARM Cross-Compilation:** Validates opcode ordering, lux math across modes/`MTreg`, and compiles warning-free with `arm-none-eabi-gcc`.
 
-| File        | Description                                           |
-|-------------|-------------------------------------------------------|
-| BH1750.h    | Header file with structures, mode definitions, and function declarations. |
-| BH1750.c    | Source file containing implementation using STM32 HAL I2C. |
+## Repository Layout
 
-## ⚙️ Hardware Requirements
+```text
+BH1750_STM32_Driver/
+├── Inc/BH1750.h            # Public API, opcodes, modes & status types
+├── Src/BH1750.c            # Driver implementation
+├── examples/main.c         # STM32Cube HAL interrupt-driven usage example
+├── tests/                  # Host HAL mock and unit tests
+└── .github/workflows/ci.yml
+```
 
-- STM32 Microcontroller (e.g. STM32F1, STM32F4)
-- BH1750 Light Sensor (I2C-based)
-- I2C lines (SCL, SDA)
-- Pull-up resistors (typically 4.7kΩ)
+## Measurement Modes
 
-## 🔢 Available Measurement Modes
+| Enum Value | Mode | Resolution | Typical Time (`MTreg=69`) |
+|---|---|---|---|
+| `BH1750_CONT_H_RES_MODE` | Continuous High-Res | 1 lx | 120 ms |
+| `BH1750_CONT_H_RES_MODE_2` | Continuous High-Res 2 | 0.5 lx | 120 ms |
+| `BH1750_CONT_L_RES_MODE` | Continuous Low-Res | 4 lx | 16 ms |
+| `BH1750_ONE_TIME_H_RES_MODE` | One-Time High-Res | 1 lx | 120 ms |
+| `BH1750_ONE_TIME_H_RES_MODE_2` | One-Time High-Res 2 | 0.5 lx | 120 ms |
+| `BH1750_ONE_TIME_L_RES_MODE` | One-Time Low-Res | 4 lx | 16 ms |
 
-| Definition                   | Description                          |
-|-----------------------------|--------------------------------------|
-| BH1750_CONT_H_RES_MODE      | Continuous high-res (1 lx, 120 ms)   |
-| BH1750_CONT_H_RES_MODE_2    | Continuous high-res 2 (0.5 lx)       |
-| BH1750_CONT_L_RES_MODE      | Continuous low-res (4 lx, 16 ms)     |
-| BH1750_ONE_TIME_H_MODE      | One-time high-res                    |
-| BH1750_ONE_TIME_H_MODE_2    | One-time high-res 2                  |
-| BH1750_ONE_TIME_L_MODE      | One-time low-res                     |
+## Quick Start
 
-⚠️ For one-time modes, the mode must be resent before each measurement.
+```c
+#include "BH1750.h"
 
-## 🔎 References
+bh1750_handle_t light;
+float lux = 0.0f;
 
-- BH1750 Datasheet: [BH1750FVI Datasheet](https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf)
-- STM32Cube HAL Documentation: [HAL Doc](https://www.st.com/en/embedded-software/stm32cubemx.html)
+if (bh1750_init(&light, &hi2c1, BH1750_ADDR_LOW, BH1750_CONT_H_RES_MODE) != BH1750_OK) {
+    Error_Handler();
+}
 
-## 📄 License
+HAL_Delay(bh1750_get_measurement_time_ms(&light));
 
-This driver is provided under the MIT License for educational and development purposes.
+if (bh1750_read_lux(&light, &lux) == BH1750_OK) {
+    /* Use lux value */
+}
+```
 
-Feel free to contribute, fork, or ask questions! 😊
+See `examples/main.c` for the non-blocking `HAL_I2C_Master_Receive_IT` pattern.
+
+## Running Host Unit Tests
+
+```bash
+gcc -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes \
+  -DBH1750_HOST_TEST -IInc -Itests \
+  Src/BH1750.c tests/hal_mock.c tests/test_bh1750.c -lm -o test_bh1750
+./test_bh1750
+```
+
+## Reference
+
+- ROHM BH1750FVI Digital 16-bit Serial Output Type Ambient Light Sensor IC Datasheet
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

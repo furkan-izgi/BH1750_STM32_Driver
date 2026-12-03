@@ -1,0 +1,4 @@
+*.o
+*.exe
+test_bh1750
+build/

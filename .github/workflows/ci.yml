@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM GCC toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Host strict build & unit tests (GCC)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes \
+            -DBH1750_HOST_TEST -IInc -Itests \
+            Src/BH1750.c tests/hal_mock.c tests/test_bh1750.c -lm -o test_bh1750
+          ./test_bh1750
+
+      - name: Cross-compile for ARM Cortex-M4 (arm-none-eabi-gcc)
+        run: |
+          arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -std=c11 \
+            -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes \
+            -DBH1750_HOST_TEST -IInc -Itests -c Src/BH1750.c -o /tmp/BH1750.o
