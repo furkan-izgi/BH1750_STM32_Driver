@@ -1,6 +1,11 @@
 # BH1750 STM32 HAL Driver
 
+[![CI](https://github.com/furkan-izgi/BH1750_STM32_Driver/actions/workflows/ci.yml/badge.svg)](https://github.com/furkan-izgi/BH1750_STM32_Driver/actions/workflows/ci.yml)
+[![Live Wokwi Simulation](https://img.shields.io/badge/Wokwi-Live%20Simulation-4CAF50?logo=wokwi)](https://wokwi.com/projects/482414954723342337)
+
 Modular C11 STM32 HAL I2C driver for the ROHM **BH1750FVI** digital ambient light sensor (lux meter).
+
+> **Interactive Browser Demo:** Try this driver live on an STM32 Nucleo-C031C6 with a custom C/WASM BH1750 I2C sensor chip in Wokwi — [Run Live Simulation](https://wokwi.com/projects/482414954723342337) (click **Play** and drag the **Ambient Light (lx)** slider to watch real-time UART2 output).
 
 ## Features
 
